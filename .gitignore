@@ -1,0 +1,26 @@
+# Binaries and build artifacts
+bin/
+dist/
+coverage/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Environment and local secrets
+.env
+.env.local
+
+# Tool caches and generated preview artifacts
+.hallmark/
+.taste-skill/
+tmp/
+*.log
+
+# Node / frontend (Phase 4+)
+frontend/node_modules/
+frontend/.next/
+frontend/out/

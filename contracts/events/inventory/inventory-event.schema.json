@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blinkut.dev/contracts/events/inventory/inventory-event.schema.json",
+  "title": "InventoryEvent",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "schema_version",
+    "aggregate_type",
+    "aggregate_id",
+    "aggregate_version",
+    "occurred_at",
+    "payload"
+  ],
+  "properties": {
+    "event_id": { "type": "string", "minLength": 1 },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "InventoryReserved",
+        "InventoryReleased",
+        "InventoryConfirmed",
+        "InventoryRestocked"
+      ]
+    },
+    "schema_version": { "type": "integer", "const": 1 },
+    "aggregate_type": { "type": "string", "const": "inventory" },
+    "aggregate_id": { "type": "string", "pattern": "^[^:]+:[^:]+$" },
+    "aggregate_version": { "type": "integer", "minimum": 1 },
+    "correlation_id": { "type": "string" },
+    "causation_id": { "type": "string" },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "payload": {
+      "type": "object",
+      "required": [
+        "store_id",
+        "product_id",
+        "quantity",
+        "available_stock",
+        "reserved_stock",
+        "sold_stock",
+        "total_stock",
+        "stock_version"
+      ],
+      "properties": {
+        "store_id": { "type": "string" },
+        "product_id": { "type": "string" },
+        "reservation_id": { "type": "string" },
+        "quantity": { "type": "integer", "minimum": 0 },
+        "available_stock": { "type": "integer", "minimum": 0 },
+        "reserved_stock": { "type": "integer", "minimum": 0 },
+        "sold_stock": { "type": "integer", "minimum": 0 },
+        "total_stock": { "type": "integer", "minimum": 0 },
+        "stock_version": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blinkut.dev/contracts/events/payment/payment-event.schema.json",
+  "title": "PaymentEvent",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "schema_version",
+    "aggregate_type",
+    "aggregate_id",
+    "aggregate_version",
+    "occurred_at",
+    "payload"
+  ],
+  "properties": {
+    "event_id": { "type": "string", "minLength": 1 },
+    "event_type": {
+      "type": "string",
+      "enum": ["PaymentSucceeded", "PaymentFailed", "PaymentRefunded"]
+    },
+    "schema_version": { "type": "integer", "const": 1 },
+    "aggregate_type": { "type": "string", "const": "order" },
+    "aggregate_id": { "type": "string" },
+    "aggregate_version": { "type": "integer", "minimum": 1 },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "payload": {
+      "type": "object",
+      "required": ["order_id", "user_id", "total_amount_paise", "status"],
+      "properties": {
+        "order_id": { "type": "string" },
+        "user_id": { "type": "string" },
+        "total_amount_paise": { "type": "integer", "minimum": 0 },
+        "status": { "type": "string" },
+        "failure_reason": { "type": "string" }
+      }
+    }
+  }
+}

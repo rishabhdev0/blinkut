@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blinkut.dev/contracts/events/catalog/catalog-event.schema.json",
+  "title": "CatalogEvent",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "schema_version",
+    "aggregate_type",
+    "aggregate_id",
+    "aggregate_version",
+    "occurred_at",
+    "payload"
+  ],
+  "properties": {
+    "event_id": { "type": "string" },
+    "event_type": {
+      "type": "string",
+      "enum": ["ProductUpdated", "StoreProductUpdated"]
+    },
+    "schema_version": { "type": "integer", "const": 1 },
+    "aggregate_type": { "type": "string", "const": "catalog" },
+    "aggregate_id": { "type": "string" },
+    "aggregate_version": { "type": "integer", "minimum": 1 },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "payload": {
+      "type": "object",
+      "required": [
+        "store_id",
+        "product_id",
+        "available_stock",
+        "stock_version"
+      ],
+      "properties": {
+        "store_id": { "type": "string" },
+        "product_id": { "type": "string" },
+        "available_stock": { "type": "integer", "minimum": 0 },
+        "stock_version": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

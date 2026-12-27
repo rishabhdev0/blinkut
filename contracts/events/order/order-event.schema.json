@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blinkut.dev/contracts/events/order/order-event.schema.json",
+  "title": "OrderEvent",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "schema_version",
+    "aggregate_type",
+    "aggregate_id",
+    "aggregate_version",
+    "occurred_at",
+    "payload"
+  ],
+  "properties": {
+    "event_id": { "type": "string", "minLength": 1 },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "OrderCreated",
+        "OrderConfirmed",
+        "OrderCancelled",
+        "PaymentSucceeded",
+        "PaymentRefunded"
+      ]
+    },
+    "schema_version": { "type": "integer", "const": 1 },
+    "aggregate_type": { "type": "string", "const": "order" },
+    "aggregate_id": { "type": "string", "minLength": 1 },
+    "aggregate_version": { "type": "integer", "minimum": 1 },
+    "correlation_id": { "type": "string" },
+    "causation_id": { "type": "string" },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "payload": {
+      "type": "object",
+      "required": [
+        "order_id",
+        "user_id",
+        "store_id",
+        "reservation_id",
+        "status",
+        "total_amount_paise"
+      ],
+      "properties": {
+        "order_id": { "type": "string" },
+        "user_id": { "type": "string" },
+        "store_id": { "type": "string" },
+        "reservation_id": { "type": "string" },
+        "status": { "type": "string" },
+        "total_amount_paise": { "type": "integer", "minimum": 0 },
+        "failure_reason": { "type": "string" }
+      }
+    }
+  }
+}

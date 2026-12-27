@@ -1,0 +1,433 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    command: ["postgres", "-c", "max_connections=250", "-c", "shared_buffers=256MB"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-blinkut}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blinkut_dev_password}
+      POSTGRES_DB: postgres
+    ports:
+      - "${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./deploy/postgres/init-databases.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-blinkut} -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  pgbouncer:
+    image: edoburu/pgbouncer:latest
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${POSTGRES_USER:-blinkut}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-blinkut_dev_password}
+      DB_NAME: "*"
+      LISTEN_PORT: 6432
+      POOL_MODE: transaction
+      AUTH_TYPE: scram-sha-256
+      MAX_CLIENT_CONN: 1000
+      DEFAULT_POOL_SIZE: 40
+      RESERVE_POOL_SIZE: 15
+      MAX_DB_CONNECTIONS: 120
+      MAX_PREPARED_STATEMENTS: 250
+      IGNORE_STARTUP_PARAMETERS: extra_float_digits
+    ports:
+      - "${PGBOUNCER_PORT:-56432}:6432"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 6432 -U ${POSTGRES_USER:-blinkut}"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    ports:
+      - "${REDIS_PORT:-56379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.3.6
+    command:
+      - redpanda
+      - start
+      - --kafka-addr
+      - internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr
+      - internal://redpanda:9092,external://localhost:19092
+      - --pandaproxy-addr
+      - internal://0.0.0.0:8082,external://0.0.0.0:18082
+      - --advertise-pandaproxy-addr
+      - internal://redpanda:8082,external://localhost:18082
+      - --rpc-addr
+      - redpanda:33145
+      - --advertise-rpc-addr
+      - redpanda:33145
+      - --smp
+      - "1"
+      - --memory
+      - 512M
+      - --mode
+      - dev-container
+      - --default-log-level=warn
+    ports:
+      - "${REDPANDA_EXTERNAL_PORT:-19092}:19092"
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+
+  traefik:
+    image: traefik:v3.3
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    volumes:
+      - ./deploy/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./deploy/traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
+    depends_on:
+      - auth
+      - catalog
+      - inventory
+      - order
+      - ops
+      - frontend
+
+  catalog:
+    build:
+      context: .
+      args:
+        SERVICE: catalog
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      CATALOG_PORT: 8081
+      CATALOG_DB_DSN: postgres://${POSTGRES_USER:-blinkut}:${POSTGRES_PASSWORD:-blinkut_dev_password}@pgbouncer:6432/catalog_db?sslmode=disable
+      DB_MAX_CONNS: ${CATALOG_DB_MAX_CONNS:-25}
+      DB_DISABLE_PREPARED_CACHE: ${DB_DISABLE_PREPARED_CACHE:-false}
+      REDIS_ADDR: redis:6379
+      REDIS_POOL_SIZE: ${REDIS_POOL_SIZE:-64}
+      CATALOG_CACHE_TTL_SECONDS: ${CATALOG_CACHE_TTL_SECONDS:-30}
+      CATALOG_FALLBACK_MAX_CONCURRENT: ${CATALOG_FALLBACK_MAX_CONCURRENT:-64}
+      RATE_CATALOG_CAPACITY: ${RATE_CATALOG_CAPACITY:-5000}
+      RATE_CATALOG_REFILL_PER_SEC: ${RATE_CATALOG_REFILL_PER_SEC:-3500}
+      DROP_START_AT: ${DROP_START_AT:-}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-blinkut_internal_dev_token}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318/v1/traces
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  inventory:
+    build:
+      context: .
+      args:
+        SERVICE: inventory
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      INVENTORY_PORT: 8082
+      INVENTORY_DB_DSN: postgres://${POSTGRES_USER:-blinkut}:${POSTGRES_PASSWORD:-blinkut_dev_password}@pgbouncer:6432/inventory_db?sslmode=disable
+      DB_MAX_CONNS: ${INVENTORY_DB_MAX_CONNS:-40}
+      DB_DISABLE_PREPARED_CACHE: ${DB_DISABLE_PREPARED_CACHE:-false}
+      REDIS_ADDR: redis:6379
+      REDIS_POOL_SIZE: ${REDIS_POOL_SIZE:-64}
+      RATE_RESERVE_CAPACITY: ${RATE_RESERVE_CAPACITY:-15}
+      RATE_RESERVE_REFILL_PER_SEC: ${RATE_RESERVE_REFILL_PER_SEC:-1.0}
+      WAITING_ROOM_MAX_INFLIGHT: ${WAITING_ROOM_MAX_INFLIGHT:-24}
+      INVENTORY_LOCAL_BULKHEAD: ${INVENTORY_LOCAL_BULKHEAD:-32}
+      WAITING_ROOM_LEASE_MS: ${WAITING_ROOM_LEASE_MS:-5000}
+      WAITING_ROOM_QUEUE_TTL_MS: ${WAITING_ROOM_QUEUE_TTL_MS:-30000}
+      WAITING_ROOM_DRAIN_PER_SEC: ${WAITING_ROOM_DRAIN_PER_SEC:-100}
+      JWT_SECRET: ${JWT_SECRET:-blinkut_jwt_dev_secret_change_in_prod}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-blinkut_internal_dev_token}
+      RESERVATION_TTL_SECONDS: ${RESERVATION_TTL_SECONDS:-300}
+      COMMITTING_DEADLINE_SECONDS: ${COMMITTING_DEADLINE_SECONDS:-900}
+      DROP_START_AT: ${DROP_START_AT:-}
+      PER_USER_RESERVE_CAP: ${PER_USER_RESERVE_CAP:-0}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318/v1/traces
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  order:
+    build:
+      context: .
+      args:
+        SERVICE: order
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      ORDER_PORT: 8083
+      ORDER_DB_DSN: postgres://${POSTGRES_USER:-blinkut}:${POSTGRES_PASSWORD:-blinkut_dev_password}@pgbouncer:6432/order_db?sslmode=disable
+      DB_MAX_CONNS: ${ORDER_DB_MAX_CONNS:-35}
+      DB_DISABLE_PREPARED_CACHE: ${DB_DISABLE_PREPARED_CACHE:-false}
+      REDIS_ADDR: redis:6379
+      REDIS_POOL_SIZE: ${REDIS_POOL_SIZE:-64}
+      RATE_CHECKOUT_CAPACITY: ${RATE_CHECKOUT_CAPACITY:-15}
+      RATE_CHECKOUT_REFILL_PER_SEC: ${RATE_CHECKOUT_REFILL_PER_SEC:-0.5}
+      CHECKOUT_MAX_CONCURRENT: ${CHECKOUT_MAX_CONCURRENT:-150}
+      JWT_SECRET: ${JWT_SECRET:-blinkut_jwt_dev_secret_change_in_prod}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-whsec_aiopen_r2_test}
+      WEBHOOK_TOLERANCE_SECONDS: ${WEBHOOK_TOLERANCE_SECONDS:-300}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-blinkut_internal_dev_token}
+      INVENTORY_SERVICE_URL: http://inventory:8082
+      CATALOG_SERVICE_URL: http://catalog:8081
+      ORDER_SELF_URL: http://order:8083
+      MOCK_PAYMENT_AUTO_CALLBACK: ${MOCK_PAYMENT_AUTO_CALLBACK:-false}
+      MOCK_PAYMENT_DELAY_MS: ${MOCK_PAYMENT_DELAY_MS:-250}
+      MOCK_PAYMENT_FAILURE_RATE: ${MOCK_PAYMENT_FAILURE_RATE:-0.0}
+      ENABLE_EVAL_ENDPOINTS: ${ENABLE_EVAL_ENDPOINTS:-true}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318/v1/traces
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  auth:
+    build:
+      context: .
+      args:
+        SERVICE: auth
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      AUTH_PORT: 8084
+      AUTH_DB_DSN: postgres://${POSTGRES_USER:-blinkut}:${POSTGRES_PASSWORD:-blinkut_dev_password}@pgbouncer:6432/auth_db?sslmode=disable
+      DB_MAX_CONNS: ${AUTH_DB_MAX_CONNS:-15}
+      DB_DISABLE_PREPARED_CACHE: ${DB_DISABLE_PREPARED_CACHE:-false}
+      JWT_SECRET: ${JWT_SECRET:-blinkut_jwt_dev_secret_change_in_prod}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-ops@blinkut.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-blinkut-ops-dev}
+      ENABLE_EVAL_ENDPOINTS: ${ENABLE_EVAL_ENDPOINTS:-true}
+      REDIS_ADDR: redis:6379
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318/v1/traces
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-blinkut_internal_dev_token}
+      INVENTORY_SERVICE_URL: http://inventory:8082
+      CATALOG_SERVICE_URL: http://catalog:8081
+      ORDER_SERVICE_URL: http://order:8083
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+
+  ops:
+    build:
+      context: .
+      args:
+        SERVICE: ops
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      OPS_PORT: 8085
+      INVENTORY_DB_DSN: postgres://${POSTGRES_USER:-blinkut}:${POSTGRES_PASSWORD:-blinkut_dev_password}@pgbouncer:6432/inventory_db?sslmode=disable
+      ORDER_DB_DSN: postgres://${POSTGRES_USER:-blinkut}:${POSTGRES_PASSWORD:-blinkut_dev_password}@pgbouncer:6432/order_db?sslmode=disable
+      CATALOG_DB_DSN: postgres://${POSTGRES_USER:-blinkut}:${POSTGRES_PASSWORD:-blinkut_dev_password}@pgbouncer:6432/catalog_db?sslmode=disable
+      NOTIFICATION_DB_DSN: postgres://${POSTGRES_USER:-blinkut}:${POSTGRES_PASSWORD:-blinkut_dev_password}@pgbouncer:6432/notification_db?sslmode=disable
+      REDPANDA_BROKERS: redpanda:9092
+      PROMETHEUS_URL: http://prometheus:9090
+      LOKI_URL: http://loki:3100
+      TEMPO_URL: http://tempo:3200
+      INVENTORY_SERVICE_URL: http://inventory:8082
+      CATALOG_SERVICE_URL: http://catalog:8081
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-blinkut_internal_dev_token}
+      REDIS_ADDR: redis:6379
+      DB_DISABLE_PREPARED_CACHE: ${DB_DISABLE_PREPARED_CACHE:-false}
+      JWT_SECRET: ${JWT_SECRET:-blinkut_jwt_dev_secret_change_in_prod}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318/v1/traces
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+
+  expiry-worker:
+    build:
+      context: .
+      args:
+        SERVICE: expiry-worker
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      INVENTORY_DB_DSN: postgres://${POSTGRES_USER:-blinkut}:${POSTGRES_PASSWORD:-blinkut_dev_password}@pgbouncer:6432/inventory_db?sslmode=disable
+      DB_DISABLE_PREPARED_CACHE: ${DB_DISABLE_PREPARED_CACHE:-false}
+      EXPIRY_POLL_INTERVAL_MS: ${EXPIRY_POLL_INTERVAL_MS:-1000}
+      EXPIRY_BATCH_SIZE: ${EXPIRY_BATCH_SIZE:-100}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318/v1/traces
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+
+  seed:
+    build:
+      context: .
+      args:
+        SERVICE: seed
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      CATALOG_DB_DSN: postgres://${POSTGRES_USER:-blinkut}:${POSTGRES_PASSWORD:-blinkut_dev_password}@postgres:5432/catalog_db?sslmode=disable
+      INVENTORY_DB_DSN: postgres://${POSTGRES_USER:-blinkut}:${POSTGRES_PASSWORD:-blinkut_dev_password}@postgres:5432/inventory_db?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  outbox-publisher:
+    build:
+      context: .
+      args:
+        SERVICE: outbox-publisher
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      REDPANDA_BROKERS: redpanda:9092
+      INVENTORY_DB_DSN: postgres://${POSTGRES_USER:-blinkut}:${POSTGRES_PASSWORD:-blinkut_dev_password}@pgbouncer:6432/inventory_db?sslmode=disable
+      ORDER_DB_DSN: postgres://${POSTGRES_USER:-blinkut}:${POSTGRES_PASSWORD:-blinkut_dev_password}@pgbouncer:6432/order_db?sslmode=disable
+      CATALOG_DB_DSN: postgres://${POSTGRES_USER:-blinkut}:${POSTGRES_PASSWORD:-blinkut_dev_password}@pgbouncer:6432/catalog_db?sslmode=disable
+      DB_DISABLE_PREPARED_CACHE: ${DB_DISABLE_PREPARED_CACHE:-false}
+      OUTBOX_POLL_INTERVAL_MS: ${OUTBOX_POLL_INTERVAL_MS:-150}
+      OUTBOX_BATCH_SIZE: ${OUTBOX_BATCH_SIZE:-100}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318/v1/traces
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+
+  projection-worker:
+    build:
+      context: .
+      args:
+        SERVICE: projection-worker
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      REDPANDA_BROKERS: redpanda:9092
+      CATALOG_DB_DSN: postgres://${POSTGRES_USER:-blinkut}:${POSTGRES_PASSWORD:-blinkut_dev_password}@pgbouncer:6432/catalog_db?sslmode=disable
+      DB_DISABLE_PREPARED_CACHE: ${DB_DISABLE_PREPARED_CACHE:-false}
+      REDIS_ADDR: redis:6379
+      CONSUMER_MAX_ATTEMPTS: ${CONSUMER_MAX_ATTEMPTS:-5}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318/v1/traces
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  notification-worker:
+    build:
+      context: .
+      args:
+        SERVICE: notification-worker
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      REDPANDA_BROKERS: redpanda:9092
+      NOTIFICATION_DB_DSN: postgres://${POSTGRES_USER:-blinkut}:${POSTGRES_PASSWORD:-blinkut_dev_password}@pgbouncer:6432/notification_db?sslmode=disable
+      DB_DISABLE_PREPARED_CACHE: ${DB_DISABLE_PREPARED_CACHE:-false}
+      MAILPIT_SMTP_HOST: mailpit
+      MAILPIT_SMTP_PORT: 1025
+      NOTIFICATION_FROM_EMAIL: ${NOTIFICATION_FROM_EMAIL:-orders@blinkut.local}
+      NOTIFICATION_POLL_MS: ${NOTIFICATION_POLL_MS:-250}
+      CONSUMER_MAX_ATTEMPTS: ${CONSUMER_MAX_ATTEMPTS:-5}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318/v1/traces
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-59090}:9090"
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+
+  loki:
+    image: grafana/loki:3.4.2
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    ports:
+      - "${LOKI_PORT:-53100}:3100"
+    volumes:
+      - ./observability/loki/loki-config.yaml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+
+  promtail:
+    image: grafana/promtail:3.4.2
+    command: ["-config.file=/etc/promtail/config.yml"]
+    volumes:
+      - ./observability/promtail/promtail-config.yaml:/etc/promtail/config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - loki
+
+  tempo:
+    image: grafana/tempo:2.7.2
+    command: ["-config.file=/etc/tempo.yaml"]
+    ports:
+      - "${TEMPO_PORT:-53200}:3200"
+    volumes:
+      - ./observability/tempo/tempo-config.yaml:/etc/tempo.yaml:ro
+      - tempo_data:/var/tempo
+
+  grafana:
+    image: grafana/grafana:11.6.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_FEATURE_TOGGLES_ENABLE: traceqlEditor
+    ports:
+      - "${GRAFANA_PORT:-3001}:3000"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+
+  frontend:
+    build:
+      context: ./frontend
+    environment:
+      NODE_ENV: production
+      INTERNAL_GATEWAY_URL: http://traefik:8080
+    ports:
+      - "${FRONTEND_PORT:-53000}:3000"
+
+  adminer:
+    image: adminer
+    ports:
+      - "127.0.0.1:8088:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  prometheus_data:
+  loki_data:
+  tempo_data:
+  grafana_data:

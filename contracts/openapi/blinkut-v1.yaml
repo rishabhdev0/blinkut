@@ -1,0 +1,637 @@
+openapi: 3.1.0
+info:
+  title: Blinkut Core Platform API
+  version: 1.0.0
+  description: >
+    Distributed quick-commerce core APIs for catalog CQRS reads, strongly consistent
+    atomic inventory reservations, idempotent checkout saga, and HMAC-verified payment webhooks.
+servers:
+  - url: http://localhost:8080
+    description: Traefik API Gateway
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+    EvalSetupRequest:
+      type: object
+      required: [store_id, product_id, stock, users]
+      properties:
+        store_id:
+          type: string
+          example: store_12
+        product_id:
+          type: string
+          example: product_45
+        stock:
+          type: integer
+          minimum: 0
+          example: 1000
+        users:
+          type: integer
+          minimum: 0
+          example: 100
+    EvalSetupResponse:
+      type: object
+      required: [users]
+      properties:
+        users:
+          type: array
+          items:
+            type: object
+            required: [id, token]
+            properties:
+              id:
+                type: string
+              token:
+                type: string
+    StoreProductView:
+      type: object
+      required: [store_id, product_id, name, price_paise, price, available_stock, availability, stock_version]
+      properties:
+        store_id:
+          type: string
+        product_id:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        unit:
+          type: string
+        price_paise:
+          type: integer
+        price:
+          type: number
+        is_hot:
+          type: boolean
+        available_stock:
+          type: integer
+        availability:
+          type: string
+          enum: [IN_STOCK, LOW_STOCK, SOLD_OUT]
+        stock_version:
+          type: integer
+    ReserveRequest:
+      type: object
+      required: [store_id]
+      description: Accepts either single-item (product_id + qty) or atomic multi-item basket (items array).
+      properties:
+        store_id:
+          type: string
+        product_id:
+          type: string
+        qty:
+          type: integer
+          minimum: 1
+        items:
+          type: array
+          items:
+            type: object
+            required: [product_id, qty]
+            properties:
+              product_id:
+                type: string
+              qty:
+                type: integer
+                minimum: 1
+    ReserveResponse:
+      type: object
+      required: [reservation_id, status, expires_at]
+      properties:
+        reservation_id:
+          type: string
+        status:
+          type: string
+          enum: [ACTIVE]
+        expires_at:
+          type: string
+          format: date-time
+    CheckoutRequest:
+      type: object
+      required: [reservation_id]
+      properties:
+        reservation_id:
+          type: string
+    OrderResponse:
+      type: object
+      required: [id, user_id, store_id, reservation_id, status, total_amount_paise]
+      properties:
+        id:
+          type: string
+        user_id:
+          type: string
+        store_id:
+          type: string
+        reservation_id:
+          type: string
+        status:
+          type: string
+          enum:
+            - PENDING
+            - RESERVATION_CLAIMED
+            - PAYMENT_PENDING
+            - PAYMENT_SUCCEEDED
+            - INVENTORY_CONFIRMED
+            - INVENTORY_CONFIRMATION_FAILED
+            - CONFIRMED
+            - CANCELLED
+        total_amount_paise:
+          type: integer
+    PaymentWebhookRequest:
+      type: object
+      required: [order_id]
+      properties:
+        event_id:
+          type: string
+        event_type:
+          type: string
+          example: payment.succeeded
+        order_id:
+          type: string
+        payment_id:
+          type: string
+        status:
+          type: string
+          enum: [SUCCEEDED, FAILED, PAID, DECLINED]
+        amount:
+          type: integer
+        reason:
+          type: string
+    AdmissionTicket:
+      type: object
+      required: [admitted, active_inflight, queue_depth]
+      properties:
+        admitted:
+          type: boolean
+        lease_id:
+          type: string
+        active_inflight:
+          type: integer
+        queue_position:
+          type: integer
+        queue_depth:
+          type: integer
+        retry_after_seconds:
+          type: integer
+    DemoCredentials:
+      type: object
+      required: [demo_mode]
+      properties:
+        demo_mode:
+          type: boolean
+        email:
+          type: string
+        password:
+          type: string
+        role:
+          type: string
+        note:
+          type: string
+
+paths:
+  /api/auth/guest:
+    post:
+      summary: Mint a temporary customer account and JWT for browser storefront sessions
+      responses:
+        '201':
+          description: Guest shopper authenticated
+
+  /api/auth/demo-credentials:
+    get:
+      summary: Return demo operator sign-in credentials and active safety limits only when ENABLE_EVAL_ENDPOINTS=true
+      responses:
+        '200':
+          description: Demo credentials status (no secrets exposed when demo_mode is false)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoCredentials'
+
+  /api/eval/setup:
+    post:
+      summary: Deterministic evaluation seeding (env-flagged via ENABLE_EVAL_ENDPOINTS=true)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvalSetupRequest'
+      responses:
+        '200':
+          description: Stock seeded and JWT users issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvalSetupResponse'
+
+  /api/stores/{storeId}/products:
+    get:
+      summary: List store catalog products from CQRS read model
+      parameters:
+        - name: storeId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Store product listing
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  store_id:
+                    type: string
+                  products:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StoreProductView'
+                  drop_starts_at:
+                    type: string
+                    format: date-time
+
+  /api/stores/nearest-available:
+    get:
+      summary: Find nearest active dark stores carrying sufficient available stock for a product
+      parameters:
+        - name: store_id
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: product_id
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: qty
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 1
+        - name: lat
+          in: query
+          required: false
+          schema:
+            type: number
+        - name: lng
+          in: query
+          required: false
+          schema:
+            type: number
+      responses:
+        '200':
+          description: Nearest stocked dark stores sorted by distance (km)
+
+  /api/stores/{storeId}/events:
+    get:
+      summary: Server-Sent Events stream emitting snapshot and live store inventory updates
+      parameters:
+        - name: storeId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: text/event-stream stream
+
+  /api/cart/reserve:
+    post:
+      summary: Atomically reserve stock with a configurable TTL
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReserveRequest'
+      responses:
+        '201':
+          description: Stock reserved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReserveResponse'
+        '409':
+          description: Insufficient stock
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Load shed with Retry-After header
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+
+  /api/cart/waiting-room:
+    get:
+      summary: Inspect current flash waiting-room admission status and queue depth for a store/product
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: store_id
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: product_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Current admission ticket status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdmissionTicket'
+
+  /api/checkout:
+    post:
+      summary: Execute idempotent checkout saga
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequest'
+      responses:
+        '201':
+          description: Order created in PAYMENT_PENDING
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderResponse'
+        '409':
+          description: Reservation expired/claimed or Idempotency-Key conflict
+
+  /api/payments/webhook:
+    post:
+      summary: Receive HMAC-SHA256 signed payment callback
+      parameters:
+        - name: X-Signature
+          in: header
+          required: true
+          description: 't=<unix_seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw_body>")>'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentWebhookRequest'
+      responses:
+        '200':
+          description: Webhook processed idempotently
+        '401':
+          description: Invalid or expired signature
+
+  /api/orders:
+    get:
+      summary: List the authenticated shopper's recent orders with items and saga steps
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: List of shopper orders ordered newest first
+
+  /api/orders/{id}:
+    get:
+      summary: Fetch order status and saga steps
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Order details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderResponse'
+
+  /api/admin/inventory/restock:
+    post:
+      summary: Add restock units atomically to a dark-store product pair (admin JWT required)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [store_id, product_id, qty]
+              properties:
+                store_id:
+                  type: string
+                product_id:
+                  type: string
+                qty:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: Updated inventory record
+        '403':
+          description: Admin role required
+
+  /api/admin/ops/overview:
+    get:
+      summary: Fetch reconciliation invariants, outbox backlog, recent failed sagas, notification counts, and DLQ summaries (admin JWT required)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Operations overview snapshot
+
+  /api/admin/ops/reconcile:
+    post:
+      summary: Execute on-demand inventory invariant and cross-service reconciliation audit (admin JWT required)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Reconciliation report
+
+  /api/admin/ops/inventory:
+    get:
+      summary: List authoritative inventory rows for a dark store ordered lowest stock first (admin JWT required)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: store_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Authoritative inventory rows
+
+  /api/admin/ops/dlq:
+    get:
+      summary: Inspect pending DLQ counts and failed event envelopes (admin JWT required)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: DLQ summaries per dead-letter topic
+
+  /api/admin/ops/dlq/replay:
+    post:
+      summary: Dry-run or replay failed envelopes from a DLQ topic back to source topic (admin JWT required)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [topic]
+              properties:
+                topic:
+                  type: string
+                event_id:
+                  type: string
+                limit:
+                  type: integer
+                dry_run:
+                  type: boolean
+      responses:
+        '200':
+          description: Replay summary
+
+  /api/admin/ops/restock-suggestions:
+    get:
+      summary: Compute sales-velocity restock recommendations from recent reservation/sale movements (admin JWT required)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: store_id
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: window_minutes
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 60
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Ranked restock suggestions with burn rate and ETA to stockout
+
+  /api/admin/ops/analyze:
+    post:
+      summary: Grounded AI Ops telemetry analyzer correlating Prometheus, Loki, Tempo, and PostgreSQL state (admin JWT required)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                question:
+                  type: string
+                window:
+                  type: string
+                  default: 15m
+      responses:
+        '200':
+          description: Strictly grounded incident report with observed signals, causes, actions, and evidence
+
+  /api/admin/ops/notifications:
+    get:
+      summary: Query recent async notification delivery jobs and attempt metadata (admin JWT required)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: channel
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [email, push, sms]
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [PENDING, RETRYING, DELIVERED, DEAD_LETTERED]
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 25
+      responses:
+        '200':
+          description: Notification delivery summary and job feed
+
+  /api/admin/ops/simulate/burst:
+    post:
+      summary: Execute a bounded flash-drop concurrency reservation burst against Inventory Service (admin JWT required)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Burst execution counts, latency percentiles, and stock conservation audit
+
+  /api/admin/ops/simulate/dlq:
+    post:
+      summary: Inject a structured synthetic order event into order.events.v1.dlq for replay verification (admin JWT required)
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Dead-letter envelope queued for operator replay

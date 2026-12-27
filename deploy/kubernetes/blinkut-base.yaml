@@ -1,0 +1,121 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: blinkut
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: blinkut-config
+  namespace: blinkut
+data:
+  LOG_LEVEL: "info"
+  ENABLE_EVAL_ENDPOINTS: "false"
+  DB_DISABLE_PREPARED_CACHE: "true"
+  REDPANDA_BROKERS: "redpanda:9092"
+  REDIS_ADDR: "redis:6379"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://tempo:4318/v1/traces"
+  CATALOG_SERVICE_URL: "http://blinkut-catalog:8081"
+  INVENTORY_SERVICE_URL: "http://blinkut-inventory:8082"
+  ORDER_SERVICE_URL: "http://blinkut-order:8083"
+  ORDER_SELF_URL: "http://blinkut-order:8083"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: blinkut-secrets
+  namespace: blinkut
+type: Opaque
+stringData:
+  JWT_SECRET: "replace-with-32-char-secret"
+  PAYMENT_WEBHOOK_SECRET: "whsec_aiopen_r2_test"
+  INTERNAL_SERVICE_TOKEN: "replace-with-internal-token"
+  ADMIN_EMAIL: "ops@blinkut.local"
+  ADMIN_PASSWORD: "replace-with-strong-admin-password"
+  AUTH_DB_DSN: "postgres://blinkut:blinkut@pgbouncer:6432/auth_db?sslmode=disable"
+  CATALOG_DB_DSN: "postgres://blinkut:blinkut@pgbouncer:6432/catalog_db?sslmode=disable"
+  INVENTORY_DB_DSN: "postgres://blinkut:blinkut@pgbouncer:6432/inventory_db?sslmode=disable"
+  ORDER_DB_DSN: "postgres://blinkut:blinkut@pgbouncer:6432/order_db?sslmode=disable"
+  NOTIFICATION_DB_DSN: "postgres://blinkut:blinkut@pgbouncer:6432/notification_db?sslmode=disable"
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: blinkut-gateway
+  namespace: blinkut
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: blinkut.local
+      http:
+        paths:
+          - path: /api/auth
+            pathType: Prefix
+            backend:
+              service:
+                name: blinkut-auth
+                port:
+                  number: 8084
+          - path: /api/stores
+            pathType: Prefix
+            backend:
+              service:
+                name: blinkut-catalog
+                port:
+                  number: 8081
+          - path: /docs
+            pathType: Prefix
+            backend:
+              service:
+                name: blinkut-catalog
+                port:
+                  number: 8081
+          - path: /api/cart
+            pathType: Prefix
+            backend:
+              service:
+                name: blinkut-inventory
+                port:
+                  number: 8082
+          - path: /api/admin/inventory
+            pathType: Prefix
+            backend:
+              service:
+                name: blinkut-inventory
+                port:
+                  number: 8082
+          - path: /api/admin/ops
+            pathType: Prefix
+            backend:
+              service:
+                name: blinkut-ops
+                port:
+                  number: 8085
+          - path: /api/checkout
+            pathType: Prefix
+            backend:
+              service:
+                name: blinkut-order
+                port:
+                  number: 8083
+          - path: /api/payments/webhook
+            pathType: Prefix
+            backend:
+              service:
+                name: blinkut-order
+                port:
+                  number: 8083
+          - path: /api/orders
+            pathType: Prefix
+            backend:
+              service:
+                name: blinkut-order
+                port:
+                  number: 8083
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: blinkut-frontend
+                port:
+                  number: 3000

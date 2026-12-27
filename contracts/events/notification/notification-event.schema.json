@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blinkut.dev/contracts/events/notification/notification-event.schema.json",
+  "title": "NotificationEvent",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "schema_version",
+    "aggregate_type",
+    "aggregate_id",
+    "aggregate_version",
+    "occurred_at",
+    "payload"
+  ],
+  "properties": {
+    "event_id": { "type": "string" },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "NotificationRequested",
+        "NotificationDelivered",
+        "NotificationFailed"
+      ]
+    },
+    "schema_version": { "type": "integer", "const": 1 },
+    "aggregate_type": { "type": "string", "const": "notification" },
+    "aggregate_id": { "type": "string" },
+    "aggregate_version": { "type": "integer", "minimum": 1 },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "payload": {
+      "type": "object",
+      "required": ["job_id", "order_id", "user_id", "channel", "status"],
+      "properties": {
+        "job_id": { "type": "string" },
+        "order_id": { "type": "string" },
+        "user_id": { "type": "string" },
+        "channel": { "type": "string", "enum": ["email", "push", "sms"] },
+        "status": { "type": "string" },
+        "error": { "type": "string" }
+      }
+    }
+  }
+}

@@ -1,0 +1,34 @@
+image:
+  tag: v1.0.0
+
+config:
+  logLevel: info
+  enableEvalEndpoints: "false"
+  dbDisablePreparedCache: "true"
+
+secrets:
+  # Provide externally managed Secret (SealedSecrets / ExternalSecrets) in production.
+  create: false
+
+apiServices:
+  catalog:
+    replicas: 4
+    maxReplicas: 16
+  inventory:
+    replicas: 4
+    maxReplicas: 6
+  order:
+    replicas: 4
+    maxReplicas: 12
+
+frontend:
+  replicas: 3
+  maxReplicas: 10
+
+ingress:
+  enabled: true
+  className: traefik
+  host: api.blinkut.example.com
+  tls:
+    enabled: true
+    secretName: blinkut-prod-tls

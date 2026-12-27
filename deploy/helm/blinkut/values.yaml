@@ -1,0 +1,193 @@
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  registry: ghcr.io/blinkut
+  tag: latest
+  pullPolicy: IfNotPresent
+
+config:
+  logLevel: info
+  enableEvalEndpoints: "false"
+  dbDisablePreparedCache: "true"
+  redpandaBrokers: "redpanda:9092"
+  redisAddr: "redis:6379"
+  otelEndpoint: "http://tempo:4318/v1/traces"
+  reservationTTLSeconds: "300"
+  committingDeadlineSeconds: "900"
+  rateCatalogCapacity: "5000"
+  rateCatalogRefillPerSec: "3500"
+  rateReserveCapacity: "15"
+  rateReserveRefillPerSec: "1.0"
+  rateCheckoutCapacity: "15"
+  rateCheckoutRefillPerSec: "0.5"
+  waitingRoomMaxInflight: "24"
+  inventoryLocalBulkhead: "32"
+  checkoutMaxConcurrent: "150"
+  mockPaymentAutoCallback: "false"
+
+secrets:
+  create: true
+  jwtSecret: "change-me-in-production-min-32-chars"
+  paymentWebhookSecret: "whsec_aiopen_r2_test"
+  internalServiceToken: "change-me-internal-token"
+  adminEmail: "ops@blinkut.local"
+  adminPassword: "change-me-admin-password"
+  authDbDsn: "postgres://blinkut:blinkut@pgbouncer:6432/auth_db?sslmode=disable"
+  catalogDbDsn: "postgres://blinkut:blinkut@pgbouncer:6432/catalog_db?sslmode=disable"
+  inventoryDbDsn: "postgres://blinkut:blinkut@pgbouncer:6432/inventory_db?sslmode=disable"
+  orderDbDsn: "postgres://blinkut:blinkut@pgbouncer:6432/order_db?sslmode=disable"
+  notificationDbDsn: "postgres://blinkut:blinkut@pgbouncer:6432/notification_db?sslmode=disable"
+
+apiServices:
+  auth:
+    image: auth
+    port: 8084
+    replicas: 2
+    minAvailable: 1
+    cpuTarget: 70
+    maxReplicas: 6
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+
+  catalog:
+    image: catalog
+    port: 8081
+    replicas: 2
+    minAvailable: 1
+    cpuTarget: 65
+    maxReplicas: 10
+    resources:
+      requests:
+        cpu: 150m
+        memory: 192Mi
+      limits:
+        cpu: 1000m
+        memory: 512Mi
+
+  inventory:
+    image: inventory
+    port: 8082
+    replicas: 3
+    minAvailable: 2
+    # Bounded maxReplicas prevents oversaturating single-cluster Postgres row locks under burst.
+    cpuTarget: 75
+    maxReplicas: 4
+    resources:
+      requests:
+        cpu: 250m
+        memory: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 768Mi
+
+  order:
+    image: order
+    port: 8083
+    replicas: 3
+    minAvailable: 2
+    cpuTarget: 70
+    maxReplicas: 8
+    resources:
+      requests:
+        cpu: 200m
+        memory: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 512Mi
+
+  ops:
+    image: ops
+    port: 8085
+    replicas: 1
+    minAvailable: 1
+    cpuTarget: 80
+    maxReplicas: 2
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+
+workers:
+  expiry-worker:
+    image: expiry-worker
+    replicas: 2
+    minAvailable: 1
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 384Mi
+
+  outbox-publisher:
+    image: outbox-publisher
+    replicas: 2
+    minAvailable: 1
+    resources:
+      requests:
+        cpu: 150m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 384Mi
+
+  projection-worker:
+    image: projection-worker
+    replicas: 2
+    minAvailable: 1
+    resources:
+      requests:
+        cpu: 150m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 384Mi
+
+  notification-worker:
+    image: notification-worker
+    replicas: 2
+    minAvailable: 1
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 384Mi
+
+frontend:
+  image: frontend
+  port: 3000
+  internalGatewayUrl: "http://traefik:8080"
+  replicas: 2
+  minAvailable: 1
+  cpuTarget: 70
+  maxReplicas: 6
+  resources:
+    requests:
+      cpu: 100m
+      memory: 192Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+ingress:
+  enabled: true
+  className: traefik
+  host: blinkut.local
+  tls:
+    enabled: false
+    secretName: blinkut-tls
+
+networkPolicy:
+  enabled: true

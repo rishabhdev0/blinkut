@@ -1,0 +1,34 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $fullname := include "blinkut.fullname" . -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fullname }}-internal-api-guard
+  labels:
+    {{- include "blinkut.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/part-of: blinkut
+  policyTypes:
+    - Ingress
+  ingress:
+    # Allow internal mesh traffic (Prometheus scraper, Traefik Ingress, OTel/inter-service HTTP).
+    - from:
+        - namespaceSelector: {}
+      ports:
+        - protocol: TCP
+          port: 8081
+        - protocol: TCP
+          port: 8082
+        - protocol: TCP
+          port: 8083
+        - protocol: TCP
+          port: 8084
+        - protocol: TCP
+          port: 8085
+        - protocol: TCP
+          port: 3000
+        - protocol: TCP
+          port: 9090
+{{- end }}

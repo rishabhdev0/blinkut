@@ -1,0 +1,98 @@
+http:
+  routers:
+    auth-routes:
+      rule: "PathPrefix(`/api/auth`) || PathPrefix(`/api/eval`)"
+      entryPoints:
+        - web
+      service: auth-service
+      priority: 100
+
+    catalog-routes:
+      rule: "PathPrefix(`/api/stores`) || PathPrefix(`/docs`)"
+      entryPoints:
+        - web
+      service: catalog-service
+      priority: 90
+
+    inventory-routes:
+      rule: "PathPrefix(`/api/cart`) || PathPrefix(`/api/admin/inventory`)"
+      entryPoints:
+        - web
+      service: inventory-service
+      priority: 90
+
+    order-routes:
+      rule: "PathPrefix(`/api/checkout`) || PathPrefix(`/api/payments/webhook`) || PathPrefix(`/api/orders`)"
+      entryPoints:
+        - web
+      service: order-service
+      priority: 90
+
+    ops-routes:
+      rule: "PathPrefix(`/api/admin/ops`)"
+      entryPoints:
+        - web
+      service: ops-service
+      priority: 95
+
+    frontend-routes:
+      rule: "PathPrefix(`/`)"
+      entryPoints:
+        - web
+      service: frontend-service
+      priority: 10
+
+  services:
+    auth-service:
+      loadBalancer:
+        servers:
+          - url: "http://auth:8084"
+        healthCheck:
+          path: /health/ready
+          interval: 10s
+          timeout: 3s
+
+    catalog-service:
+      loadBalancer:
+        servers:
+          - url: "http://catalog:8081"
+        healthCheck:
+          path: /health/ready
+          interval: 10s
+          timeout: 3s
+
+    inventory-service:
+      loadBalancer:
+        servers:
+          - url: "http://inventory:8082"
+        healthCheck:
+          path: /health/ready
+          interval: 10s
+          timeout: 3s
+
+    order-service:
+      loadBalancer:
+        servers:
+          - url: "http://order:8083"
+        healthCheck:
+          path: /health/ready
+          interval: 10s
+          timeout: 3s
+
+    ops-service:
+      loadBalancer:
+        servers:
+          - url: "http://ops:8085"
+        healthCheck:
+          path: /health/ready
+          interval: 10s
+          timeout: 3s
+
+    frontend-service:
+      loadBalancer:
+        servers:
+          - url: "http://frontend:3000"
+        healthCheck:
+          path: /
+          interval: 10s
+          timeout: 3s

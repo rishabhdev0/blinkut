@@ -1,0 +1,98 @@
+{{- if .Values.ingress.enabled }}
+{{- $fullname := include "blinkut.fullname" . -}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $fullname }}-gateway
+  labels:
+    {{- include "blinkut.labels" . | nindent 4 }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- if .Values.ingress.tls.enabled }}
+  tls:
+    - hosts:
+        - {{ .Values.ingress.host }}
+      secretName: {{ .Values.ingress.tls.secretName }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.ingress.host }}
+      http:
+        paths:
+          - path: /api/auth
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $fullname }}-auth
+                port:
+                  number: 8084
+          - path: /api/eval
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $fullname }}-auth
+                port:
+                  number: 8084
+          - path: /api/stores
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $fullname }}-catalog
+                port:
+                  number: 8081
+          - path: /docs
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $fullname }}-catalog
+                port:
+                  number: 8081
+          - path: /api/cart
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $fullname }}-inventory
+                port:
+                  number: 8082
+          - path: /api/admin/inventory
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $fullname }}-inventory
+                port:
+                  number: 8082
+          - path: /api/admin/ops
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $fullname }}-ops
+                port:
+                  number: 8085
+          - path: /api/checkout
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $fullname }}-order
+                port:
+                  number: 8083
+          - path: /api/payments/webhook
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $fullname }}-order
+                port:
+                  number: 8083
+          - path: /api/orders
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $fullname }}-order
+                port:
+                  number: 8083
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $fullname }}-frontend
+                port:
+                  number: 3000
+{{- end }}

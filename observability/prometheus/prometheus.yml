@@ -1,0 +1,32 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: blinkut-apis
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - catalog:8081
+          - inventory:8082
+          - order:8083
+          - auth:8084
+          - ops:8085
+
+  - job_name: blinkut-workers
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - expiry-worker:9090
+          - outbox-publisher:9090
+          - projection-worker:9090
+          - notification-worker:9090
+
+  - job_name: redpanda
+    metrics_path: /public_metrics
+    static_configs:
+      - targets: ["redpanda:9644"]

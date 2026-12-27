@@ -1,0 +1,13 @@
+.agents/
+.git/
+.next/
+.taste-skill/
+deploy/
+docs/
+frontend/
+node_modules/
+observability/
+scripts/
+tests/
+*.log
+*.md

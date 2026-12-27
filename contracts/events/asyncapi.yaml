@@ -1,0 +1,103 @@
+asyncapi: 2.6.0
+info:
+  title: Blinkut Event Backbone Contracts
+  version: 1.0.0
+  description: >
+    Versioned Redpanda event topics, transactional outbox envelope, and dead-letter queue
+    contracts for Blinkut quick-commerce services.
+
+servers:
+  redpanda:
+    url: redpanda:9092
+    protocol: kafka
+
+channels:
+  inventory.events.v1:
+    description: Strongly consistent inventory stock transitions partitioned by store_id:product_id
+    bindings:
+      kafka:
+        partitions: 4
+    publish:
+      message:
+        $ref: '#/components/messages/InventoryEvent'
+
+  order.events.v1:
+    description: Checkout saga and order lifecycle events partitioned by order_id
+    bindings:
+      kafka:
+        partitions: 4
+    publish:
+      message:
+        $ref: '#/components/messages/OrderEvent'
+
+  payment.events.v1:
+    description: Verified payment lifecycle events partitioned by order_id
+    bindings:
+      kafka:
+        partitions: 4
+    publish:
+      message:
+        $ref: '#/components/messages/PaymentEvent'
+
+  catalog.events.v1:
+    description: Catalog product and store-product metadata updates
+    bindings:
+      kafka:
+        partitions: 4
+    publish:
+      message:
+        $ref: '#/components/messages/CatalogEvent'
+
+  notification.events.v1:
+    description: Asynchronous notification delivery audit events
+    bindings:
+      kafka:
+        partitions: 4
+    publish:
+      message:
+        $ref: '#/components/messages/NotificationEvent'
+
+  inventory.events.v1.dlq:
+    description: Permanently failed inventory events routed after max retries
+    publish:
+      message:
+        $ref: '#/components/messages/DLQEnvelope'
+
+  order.events.v1.dlq:
+    description: Permanently failed order events routed after max retries
+    publish:
+      message:
+        $ref: '#/components/messages/DLQEnvelope'
+
+  notification.events.v1.dlq:
+    description: Exhausted notification delivery jobs
+    publish:
+      message:
+        $ref: '#/components/messages/DLQEnvelope'
+
+components:
+  messages:
+    InventoryEvent:
+      name: InventoryEvent
+      payload:
+        $ref: './inventory/inventory-event.schema.json'
+    OrderEvent:
+      name: OrderEvent
+      payload:
+        $ref: './order/order-event.schema.json'
+    PaymentEvent:
+      name: PaymentEvent
+      payload:
+        $ref: './payment/payment-event.schema.json'
+    CatalogEvent:
+      name: CatalogEvent
+      payload:
+        $ref: './catalog/catalog-event.schema.json'
+    NotificationEvent:
+      name: NotificationEvent
+      payload:
+        $ref: './notification/notification-event.schema.json'
+    DLQEnvelope:
+      name: DLQEnvelope
+      payload:
+        $ref: './dlq/dlq-envelope.schema.json'

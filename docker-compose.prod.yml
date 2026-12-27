@@ -1,0 +1,37 @@
+x-r: &r
+  restart: unless-stopped
+services:
+  postgres: { restart: unless-stopped, ports: !reset [] }
+  pgbouncer: { restart: unless-stopped, ports: !reset [] }
+  redis: { restart: unless-stopped, ports: !reset [] }
+  redpanda: { restart: unless-stopped, ports: !reset [] }
+  loki: { restart: unless-stopped, ports: !reset [] }
+  tempo: { restart: unless-stopped, ports: !reset [] }
+  prometheus: { restart: unless-stopped, ports: !reset [] }
+  mailpit: { restart: unless-stopped, ports: !override ["127.0.0.1:8025:8025"] }
+  traefik: { restart: unless-stopped, ports: !override ["127.0.0.1:8080:8080"] }
+  frontend: { restart: unless-stopped, ports: !override ["127.0.0.1:53000:3000"] }
+  grafana:
+    restart: unless-stopped
+    ports: !override ["127.0.0.1:3001:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
+  adminer: { profiles: ["debug"] }
+  catalog: *r
+  inventory: *r
+  order: *r
+  auth: *r
+  ops: *r
+  expiry-worker: *r
+  outbox-publisher: *r
+  projection-worker: *r
+  notification-worker: *r
+  promtail: *r
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from 85-211-199-242.sslip.io --to frontend:3000
+    ports: ["80:80", "443:443"]
+    volumes: [caddy_data:/data]
+volumes:
+  caddy_data:

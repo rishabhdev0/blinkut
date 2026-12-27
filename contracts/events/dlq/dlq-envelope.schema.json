@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blinkut.dev/contracts/events/dlq/dlq-envelope.schema.json",
+  "title": "DLQEnvelope",
+  "type": "object",
+  "required": [
+    "original_event_id",
+    "original_topic",
+    "consumer",
+    "attempts",
+    "error_code",
+    "failed_at",
+    "original_payload"
+  ],
+  "properties": {
+    "original_event_id": { "type": "string" },
+    "original_topic": { "type": "string" },
+    "partition_key": { "type": "string" },
+    "consumer": { "type": "string" },
+    "attempts": { "type": "integer", "minimum": 1 },
+    "error_code": { "type": "string" },
+    "error_message": { "type": "string" },
+    "failed_at": { "type": "string", "format": "date-time" },
+    "original_payload": { "type": "object" }
+  }
+}

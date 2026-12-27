@@ -1,0 +1,57 @@
+=== RUN   TestConcurrencyZeroOversell10000For1000
+2026/12/25 02:30:49 github.com/testcontainers/testcontainers-go - Connected to docker: 
+  Server Version: 29.5.3
+  API Version: 1.54
+  Operating System: Docker Desktop
+  Total Memory: 7753 MB
+  Labels:
+    com.docker.desktop.address=npipe://\\.\pipe\docker_cli
+  Testcontainers for Go Version: v0.45.0
+  Resolved Docker Host: npipe:////./pipe/docker_engine
+  Resolved Docker Socket Path: //var/run/docker.sock
+  Test SessionID: bdad7dd744fe180517d5a17cc9f5d2a37787d1dadfe15ee00b9bbdc313bfcf45
+  Test ProcessID: 4442c6d1-9104-485c-9131-eaf2f8a72465
+2026/12/25 02:30:49 ≡ƒÉ│ Creating container for image postgres:17-alpine
+2026/12/25 02:30:49 ≡ƒÉ│ Creating container for image testcontainers/ryuk:0.14.0
+2026/12/25 02:30:49 Γ£à Container created: 6f6de99b7c50
+2026/12/25 02:30:49 ≡ƒÉ│ Starting container: 6f6de99b7c50
+2026/12/25 02:30:50 Γ£à Container started: 6f6de99b7c50
+2026/12/25 02:30:50 ΓÅ│ Waiting for container id 6f6de99b7c50 image: testcontainers/ryuk:0.14.0. Waiting for: all of: [log message "Started", port 8080/tcp to be listening]
+2026/12/25 02:30:51 Shell not found in container
+2026/12/25 02:30:51 ≡ƒöö Container is ready: 6f6de99b7c50
+2026/12/25 02:30:51 Γ£à Container created: 90894c4e1d43
+2026/12/25 02:30:51 ≡ƒÉ│ Starting container: 90894c4e1d43
+2026/12/25 02:30:51 Γ£à Container started: 90894c4e1d43
+2026/12/25 02:30:51 ΓÅ│ Waiting for container id 90894c4e1d43 image: postgres:17-alpine. Waiting for: all of: [log message "database system is ready to accept connections" (occurrence: 2)]
+2026/12/25 02:30:54 ≡ƒöö Container is ready: 90894c4e1d43
+2026/12/25 02:31:14 ≡ƒÉ│ Stopping container: 90894c4e1d43
+2026/12/25 02:31:15 Γ£à Container stopped: 90894c4e1d43
+2026/12/25 02:31:15 ≡ƒÉ│ Terminating container: 90894c4e1d43
+2026/12/25 02:31:15 ≡ƒÜ½ Container terminated: 90894c4e1d43
+--- PASS: TestConcurrencyZeroOversell10000For1000 (26.45s)
+=== RUN   TestExpiryVsClaimRace
+2026/12/25 02:31:15 ≡ƒÉ│ Creating container for image postgres:17-alpine
+2026/12/25 02:31:16 Γ£à Container created: 67e6e65baf08
+2026/12/25 02:31:16 ≡ƒÉ│ Starting container: 67e6e65baf08
+2026/12/25 02:31:16 Γ£à Container started: 67e6e65baf08
+2026/12/25 02:31:16 ΓÅ│ Waiting for container id 67e6e65baf08 image: postgres:17-alpine. Waiting for: all of: [log message "database system is ready to accept connections" (occurrence: 2)]
+2026/12/25 02:31:20 ≡ƒöö Container is ready: 67e6e65baf08
+2026/12/25 02:31:22 ≡ƒÉ│ Stopping container: 67e6e65baf08
+2026/12/25 02:31:23 Γ£à Container stopped: 67e6e65baf08
+2026/12/25 02:31:23 ≡ƒÉ│ Terminating container: 67e6e65baf08
+2026/12/25 02:31:23 ≡ƒÜ½ Container terminated: 67e6e65baf08
+--- PASS: TestExpiryVsClaimRace (7.63s)
+=== RUN   TestUserCannotReleaseDuringPayment
+2026/12/25 02:31:23 ≡ƒÉ│ Creating container for image postgres:17-alpine
+2026/12/25 02:31:23 Γ£à Container created: 3f9b7cff7706
+2026/12/25 02:31:23 ≡ƒÉ│ Starting container: 3f9b7cff7706
+2026/12/25 02:31:24 Γ£à Container started: 3f9b7cff7706
+2026/12/25 02:31:24 ΓÅ│ Waiting for container id 3f9b7cff7706 image: postgres:17-alpine. Waiting for: all of: [log message "database system is ready to accept connections" (occurrence: 2)]
+2026/12/25 02:31:27 ≡ƒöö Container is ready: 3f9b7cff7706
+2026/12/25 02:31:27 ≡ƒÉ│ Stopping container: 3f9b7cff7706
+2026/12/25 02:31:28 Γ£à Container stopped: 3f9b7cff7706
+2026/12/25 02:31:28 ≡ƒÉ│ Terminating container: 3f9b7cff7706
+2026/12/25 02:31:28 ≡ƒÜ½ Container terminated: 3f9b7cff7706
+--- PASS: TestUserCannotReleaseDuringPayment (5.18s)
+PASS
+ok  	github.com/blinkut/blinkut/tests/concurrency	39.764s

@@ -1,0 +1,12 @@
+# Copy to ~/.cloudflared/config.yml after creating a tunnel:
+#   cloudflared tunnel login
+#   cloudflared tunnel create blinkut-demo
+#   cloudflared tunnel route dns blinkut-demo blinkut.yourdomain.com
+tunnel: REPLACE_WITH_TUNNEL_UUID
+credentials-file: /root/.cloudflared/REPLACE_WITH_TUNNEL_UUID.json
+
+ingress:
+  # Single Traefik entrypoint serves /, /ops, /docs, and all /api/* microservice routes with zero CORS issues.
+  - hostname: blinkut.yourdomain.com
+    service: http://localhost:8080
+  - service: http_status:404

@@ -1,0 +1,113 @@
+name: Blinkut CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go-quality:
+    name: Go Format, Vet, Lint & Race Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Check gofmt
+        run: |
+          unformatted=$(gofmt -s -l cmd contracts internal pkg tests)
+          if [ -n "$unformatted" ]; then
+            echo "Files need gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run golangci-lint
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: latest
+
+      - name: Build all binaries
+        run: go build ./cmd/...
+
+      - name: Run race-enabled unit and contract tests
+        run: go test -race -count=1 ./pkg/... ./internal/... ./contracts/...
+
+  frontend-quality:
+    name: Frontend Typecheck, Build & Taste Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm install --no-audit --no-fund
+
+      - name: Typecheck frontend
+        working-directory: frontend
+        run: npm run typecheck
+
+      - name: Build Next.js production bundle
+        working-directory: frontend
+        run: npm run build
+
+      - name: Run Hallmark frontend lint
+        run: node .agents/skills/hallmark/scripts/sloplint.mjs frontend/src --genre editorial
+
+  integration-and-concurrency:
+    name: Testcontainers Integration & 0-Oversell Concurrency
+    needs: [go-quality]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run concurrency, chaos, and integration suites
+        run: go test -race -p 1 -v -count=1 ./tests/concurrency/... ./tests/integration/... ./tests/chaos/...
+
+  docker-and-helm:
+    name: Docker Image Builds & Helm Chart Validation
+    needs: [go-quality, frontend-quality]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate Compose syntax
+        run: docker compose config -q
+
+      - name: Build core Go API & Ops images
+        run: |
+          for svc in auth catalog inventory order ops ops-mcp expiry-worker outbox-publisher projection-worker notification-worker seed reconcile replay; do
+            docker build --build-arg SERVICE="$svc" -t "blinkut-$svc:ci" .
+          done
+
+      - name: Build Next.js frontend image
+        run: docker build -t blinkut-frontend:ci ./frontend
+
+      - uses: azure/setup-helm@v4
+
+      - name: Validate Kubernetes & Helm chart
+        run: |
+          helm lint deploy/helm/blinkut
+          helm template blinkut deploy/helm/blinkut > /dev/null
