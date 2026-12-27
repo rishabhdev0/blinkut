@@ -4,6 +4,8 @@
 
 **Distributed quick-commerce inventory, checkout saga, and CQRS platform for 500 regional dark stores.**
 
+
+
 [![Go Version](https://img.shields.io/badge/Go-1.27+-00ADD8?style=flat-square&logo=go)](go.mod)
 [![Next.js](https://img.shields.io/badge/Next.js-15.2.8-000000?style=flat-square&logo=nextdotjs)](frontend/package.json)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?style=flat-square&logo=postgresql&logoColor=white)](docker-compose.yml)
@@ -17,6 +19,16 @@
 </div>
 
 ---
+
+## 🚀 Live Demo: https://85-211-199-242.sslip.io
+
+| Highlight | Measured locally (k6) |
+| :--- | :--- |
+| Catalog reads | ~3,000 req/s, p95 4.28 ms |
+| One hot product | ~1,000 req/s, **0 oversells** |
+| Post-load reconciliation | **0 invariant violations** |
+
+Deployed on an Azure VM (Ubuntu, Docker Compose, Caddy HTTPS).
 
 ## Table of Contents
 
