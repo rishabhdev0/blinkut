@@ -41,7 +41,7 @@ const HOLD_STORAGE_KEY = "blinkut_shopper_hold_v1";
 const ORDER_STORAGE_KEY = "blinkut_shopper_order_v1";
 const NOTIFIED_ORDERS_KEY = "blinkut_notified_orders_v1";
 const HERO_SLIDE_COUNT = 3;
-const HERO_AUTO_MS = 1000;
+const HERO_AUTO_MS = 3000;
 const CATALOG_POLL_INTERVAL_MS = 4000;
 const HOLD_TTL_TOTAL_MS = 300000;
 
@@ -673,7 +673,7 @@ export default function StorefrontApp() {
     };
   }, [megaMenuOpen, alertsMenuOpen]);
 
-  // Smooth 1-second hero carousel auto-advance when enabled (pauses on hover/focus/menu open)
+  // Smooth 3-second hero carousel auto-advance when enabled (pauses on hover/focus/menu open)
   useEffect(() => {
     if (!autoSlide || heroHovered || megaMenuOpen) return;
     const id = window.setInterval(() => {
