@@ -967,15 +967,14 @@ export default function OpsConsole() {
                   >
                     {reconciling ? "Auditing…" : "Run live reconciliation"}
                   </button>
-                  <a
+                  <button
+                    type="button"
                     className="ops-pill-btn"
                     style={{ height: 40 }}
-                    href="http://localhost:3001"
-                    target="_blank"
-                    rel="noreferrer"
+                    onClick={() => navigateSection("analytics")}
                   >
-                    Open Grafana RED board ↗
-                  </a>
+                    Live RED &amp; AI telemetry
+                  </button>
                 </div>
               </section>
 
@@ -1578,7 +1577,7 @@ export default function OpsConsole() {
                   <div>
                     <h2 className="ops-card-title">Async notification pipeline</h2>
                     <p className="ops-formula-note" style={{ margin: "4px 0 0" }}>
-                      Recent email, push, and SMS jobs processed asynchronously from Redpanda order.events.v1 (SMTP emails archived in Mailpit :8025).
+                      Recent email, push, and SMS jobs processed asynchronously from Redpanda order.events.v1 (SMTP emails archived on private host Mailpit :8025).
                     </p>
                   </div>
                   <div className="ops-inline-actions">
@@ -1931,15 +1930,13 @@ export default function OpsConsole() {
                   </a>
                 </div>
                 <div className="ops-kv-row">
-                  <span>Grafana RED metrics &amp; tracing board</span>
-                  <a
-                    className="ops-pill-btn ops-btn-sm"
-                    href="http://localhost:3001"
-                    target="_blank"
-                    rel="noreferrer"
+                  <span>Grafana RED metrics &amp; tracing board (:3001)</span>
+                  <span
+                    className="ops-role-pill"
+                    title="Prometheus, Loki, Tempo, and Grafana remain private off the public tunnel"
                   >
-                    Open :3001 ↗
-                  </a>
+                    Private server only
+                  </span>
                 </div>
                 <div className="ops-kv-row">
                   <span>Shopper storefront entry</span>
