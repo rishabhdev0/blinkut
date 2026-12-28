@@ -5,12 +5,24 @@
 **Distributed quick-commerce inventory, checkout saga, and CQRS platform for 500 regional dark stores.**
 
 
-
-[![Go Version](https://img.shields.io/badge/Go-1.27+-00ADD8?style=flat-square&logo=go)](go.mod)
-[![Next.js](https://img.shields.io/badge/Next.js-15.2.8-000000?style=flat-square&logo=nextdotjs)](frontend/package.json)
+[![Go Version](https://img.shields.io/badge/Go-1.27+-00ADD8?style=flat-square&logo=go&logoColor=white)](go.mod)
+[![Next.js](https://img.shields.io/badge/Next.js-15.2.8-000000?style=flat-square&logo=nextdotjs&logoColor=white)](frontend/package.json)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?style=flat-square&logo=postgresql&logoColor=white)](docker-compose.yml)
-[![Redpanda](https://img.shields.io/badge/Event%20Backbone-Redpanda%20v24.3-E24329?style=flat-square)](contracts/events/asyncapi.yaml)
-[![License: $0 Stack](https://img.shields.io/badge/Budget-%240%20Local%20%2F%20Tunnel-16A34A?style=flat-square)](docs/runbooks/zero-budget-deployment.md)
+[![PgBouncer](https://img.shields.io/badge/PgBouncer-Tx%20Pool-336791?style=flat-square&logo=postgresql&logoColor=white)](docker-compose.yml)
+[![Redis](https://img.shields.io/badge/Redis-7%20Cache%20%2B%20Lua-DC382D?style=flat-square&logo=redis&logoColor=white)](pkg/cache/waiting_room.go)
+[![Redpanda](https://img.shields.io/badge/Redpanda-v24.3-E24329?style=flat-square&logo=apachekafka&logoColor=white)](contracts/events/asyncapi.yaml)
+[![Traefik](https://img.shields.io/badge/Traefik-v3.3%20Gateway-24A1C1?style=flat-square&logo=traefikproxy&logoColor=white)](deploy/traefik/traefik.yml)
+
+[![Prometheus](https://img.shields.io/badge/Prometheus-v3.2-E6522C?style=flat-square&logo=prometheus&logoColor=white)](observability/prometheus/prometheus.yml)
+[![Grafana](https://img.shields.io/badge/Grafana-11.6-F46800?style=flat-square&logo=grafana&logoColor=white)](observability/grafana/dashboards)
+[![Loki & Tempo](https://img.shields.io/badge/Loki%203.4%20%2B%20Tempo%202.7-OTel-F5A800?style=flat-square&logo=opentelemetry&logoColor=white)](observability/tempo/tempo-config.yaml)
+[![AI Ops MCP](https://img.shields.io/badge/AI%20Ops-Read--Only%20MCP-7C3AED?style=flat-square)](internal/ops/mcp/server.go)
+[![k6](https://img.shields.io/badge/k6-2%2C965%2B%20RPS-7D64FF?style=flat-square&logo=k6&logoColor=white)](docs/benchmarks/phase3-k6-report.md)
+[![Mailpit](https://img.shields.io/badge/Mailpit-SMTP%20Catcher-0EA5E9?style=flat-square)](docker-compose.yml)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)](docker-compose.yml)
+[![Kubernetes & Helm](https://img.shields.io/badge/Kubernetes%20%2B-Helm%20Chart-326CE5?style=flat-square&logo=kubernetes&logoColor=white)](deploy/helm/blinkut)
+
+
 
 *Availability shown to shoppers is eventually consistent; **inventory reservations and order confirmations are strictly linearizable inside PostgreSQL (`0` oversell)**.*
 
